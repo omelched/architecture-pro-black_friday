@@ -1,0 +1,146 @@
+name: mongo-sharding_replication_cache
+
+services:
+
+  pymongo_api:
+    build:
+      context: api_app
+      dockerfile: Dockerfile
+    depends_on:
+      - mongoDB-configSvr
+      - mongoDB-S1-M
+      - mongoDB-S1-S1
+      - mongoDB-S1-S2
+      - mongoDB-S2-M
+      - mongoDB-S2-S1
+      - mongoDB-S2-S2
+      - mongoDB-router
+      - cache
+    ports:
+      - 8080:8080
+    networks:
+      - mongo
+      - redis
+    environment:
+      REDIS_URL: "redis://cache:6379" 
+      MONGODB_URL: "mongodb://mongoDB-router"
+      MONGODB_DATABASE_NAME: "somedb"
+
+  mongoDB-configSvr:
+    container_name: mongoDB-configSvr
+    image: dh-mirror.gitverse.ru/mongo:latest
+    restart: always
+    expose:
+      - "27019"
+    networks:
+      - mongo
+    volumes:
+      - mongo-config-data:/data/db
+    command: [ "--configsvr", "--replSet", "config_server", "--bind_ip_all" ]
+
+  mongoDB-S1-M:
+    container_name: mongoDB-S1-M
+    image: dh-mirror.gitverse.ru/mongo:latest
+    restart: always
+    expose:
+      - "27018"
+    networks:
+      - mongo
+    volumes:
+      - mongo-s1-m-data:/data/db
+    command: [ "--shardsvr", "--replSet", "S1", "--bind_ip_all" ]
+
+  mongoDB-S1-S1:
+    container_name: mongoDB-S1-S1
+    image: dh-mirror.gitverse.ru/mongo:latest
+    restart: always
+    expose:
+      - "27018"
+    networks:
+      - mongo
+    volumes:
+      - mongo-s1-s1-data:/data/db
+    command: [ "--shardsvr", "--replSet", "S1", "--bind_ip_all" ]
+
+  mongoDB-S1-S2:
+    container_name: mongoDB-S1-S2
+    image: dh-mirror.gitverse.ru/mongo:latest
+    restart: always
+    expose:
+      - "27018"
+    networks:
+      - mongo
+    volumes:
+      - mongo-s1-s2-data:/data/db
+    command: [ "--shardsvr", "--replSet", "S1", "--bind_ip_all" ]
+
+  mongoDB-S2-M:
+    container_name: mongoDB-S2-M
+    image: dh-mirror.gitverse.ru/mongo:latest
+    restart: always
+    expose:
+      - "27018"
+    networks:
+      - mongo
+    volumes:
+      - mongo-s2-m-data:/data/db
+    command: [ "--shardsvr", "--replSet", "S2", "--bind_ip_all" ]
+
+  mongoDB-S2-S1:
+    container_name: mongoDB-S2-S1
+    image: dh-mirror.gitverse.ru/mongo:latest
+    restart: always
+    expose:
+      - "27018"
+    networks:
+      - mongo
+    volumes:
+      - mongo-s2-s1-data:/data/db
+    command: [ "--shardsvr", "--replSet", "S2", "--bind_ip_all" ]
+
+  mongoDB-S2-S2:
+    container_name: mongoDB-S2-S2
+    image: dh-mirror.gitverse.ru/mongo:latest
+    restart: always
+    expose:
+      - "27018"
+    networks:
+      - mongo
+    volumes:
+      - mongo-s2-s2-data:/data/db
+    command: [ "--shardsvr", "--replSet", "S2", "--bind_ip_all" ]
+
+  mongoDB-router:
+    container_name: mongoDB-router
+    image: dh-mirror.gitverse.ru/mongo:latest
+    restart: always
+    expose:
+      - "27017"
+    networks:
+      - mongo
+    command: [ "mongos", "--configdb", "config_server/mongoDB-configSvr:27019", "--bind_ip_all" ]
+
+  cache:
+    container_name: cache
+    image: redis
+    expose:
+      - "6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - redis
+networks:
+  redis:
+    driver: bridge
+  mongo:
+    driver: bridge
+
+volumes:
+  mongo-config-data:
+  mongo-s1-m-data:
+  mongo-s1-s1-data:
+  mongo-s1-s2-data:
+  mongo-s2-m-data:
+  mongo-s2-s1-data:
+  mongo-s2-s2-data:
+  redis-data:
