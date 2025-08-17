@@ -1,0 +1,75 @@
+name: mongo-sharding
+
+services:
+
+  pymongo_api:
+    build:
+      context: api_app
+      dockerfile: Dockerfile
+    depends_on:
+      - mongoDB-configSvr
+      - mongoDB-S1-M
+      - mongoDB-S2-M
+      - mongoDB-router
+    ports:
+      - 8080:8080
+    networks:
+      - mongo
+    environment:
+      MONGODB_URL: "mongodb://mongoDB-router"
+      MONGODB_DATABASE_NAME: "somedb"
+
+  mongoDB-configSvr:
+    container_name: mongoDB-configSvr
+    image: dh-mirror.gitverse.ru/mongo:latest
+    restart: always
+    expose:
+      - "27019"
+    networks:
+      - mongo
+    volumes:
+      - mongo-config-data:/data/db
+    command: [ "--configsvr", "--replSet", "config_server", "--bind_ip_all" ]
+
+  mongoDB-S1-M:
+    container_name: mongoDB-S1-M
+    image: dh-mirror.gitverse.ru/mongo:latest
+    restart: always
+    expose:
+      - "27018"
+    networks:
+      - mongo
+    volumes:
+      - mongo-s1-data:/data/db
+    command: [ "--shardsvr", "--replSet", "S1", "--bind_ip_all" ]
+
+  mongoDB-S2-M:
+    container_name: mongoDB-S2-M
+    image: dh-mirror.gitverse.ru/mongo:latest
+    restart: always
+    expose:
+      - "27018"
+    networks:
+      - mongo
+    volumes:
+      - mongo-s2-data:/data/db
+    command: [ "--shardsvr", "--replSet", "S2", "--bind_ip_all" ]
+
+  mongoDB-router:
+    container_name: mongoDB-router
+    image: dh-mirror.gitverse.ru/mongo:latest
+    restart: always
+    expose:
+      - "27017"
+    networks:
+      - mongo
+    command: [ "mongos", "--configdb", "config_server/mongoDB-configSvr:27019", "--bind_ip_all" ]
+
+networks:
+  mongo:
+    driver: bridge
+
+volumes:
+  mongo-config-data:
+  mongo-s1-data:
+  mongo-s2-data:
